@@ -1,0 +1,16 @@
+build/
+*.o
+*.elf
+*.bin
+*.iso
+*.img
+*.map
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+*.tmp
+*.swp
