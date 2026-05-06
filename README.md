@@ -1,8 +1,20 @@
-# MCSOS
+# MCSOS 260502
 
-Status: M0 (Baseline)
+MCSOS 260502 adalah proyek sistem operasi pendidikan bertahap untuk target x86_64
+dengan host pengembangan Windows 11 x64 melalui WSL 2.
 
-Project sistem operasi x86_64 berbasis WSL 2 dan QEMU.
+Status saat ini:
+M0 — baseline requirements, governance, dan lingkungan pengembangan reproducible.
 
-Tahap M0 hanya menyiapkan environment, toolchain, dan struktur project.
-Belum menghasilkan OS yang dapat boot.
+Target awal:
+- Arsitektur: x86_64
+- Emulator: QEMU system x86_64
+- Firmware emulator: OVMF / UEFI
+- Bahasa kernel awal: freestanding C17 dan assembly x86_64 minimal
+- Kernel model awal: monolithic educational kernel dengan boundary modular internal
+
+Perintah awal:
+```bash
+make meta
+make check
+make smoke
