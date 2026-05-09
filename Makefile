@@ -38,3 +38,14 @@ clean:
 # distclean intentionally removes all generated build metadata.
 distclean:
 	rm -rf $(BUILD_DIR)
+proof:
+	./tools/scripts/proof_compile.sh
+
+qemu-probe:
+	./tools/scripts/qemu_probe.sh
+
+repro:
+	./tools/scripts/repro_check.sh
+
+test: check proof qemu-probe repro
+	@echo "OK: M1 test suite passed"
