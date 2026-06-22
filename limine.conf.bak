@@ -1,0 +1,5 @@
+TIMEOUT=0
+
+/MCSOS
+PROTOCOL=limine
+KERNEL_PATH=boot:///boot/kernel.elf
