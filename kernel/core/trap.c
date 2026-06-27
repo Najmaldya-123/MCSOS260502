@@ -3,6 +3,8 @@
 #include <mcsos/arch/idt.h>
 #include <mcsos/kernel/log.h>
 #include <mcsos/kernel/panic.h>
+#include "mcsos/pic.h"
+#include "mcsos/pit.h"
 
 static const char *exception_names[32] = {
     "#DE Divide Error",
@@ -69,6 +71,21 @@ void x86_64_trap_dispatch(x86_64_trap_frame_t *frame) {
     KERNEL_ASSERT(frame != (x86_64_trap_frame_t *)0);
 
     ++trap_count;
+
+    if (frame->vector >= PIC_MASTER_OFFSET &&
+        frame->vector < (PIC_SLAVE_OFFSET + 8u)) {
+
+        uint8_t irq = (uint8_t)(frame->vector - PIC_MASTER_OFFSET);
+
+        if (irq == 0u) {
+            timer_on_irq0();
+        } else {
+            log_writeln("[M5] unexpected IRQ");
+        }
+
+        pic_send_eoi(irq);
+        return;
+    }
 
     log_write("[M4] trap dispatch: ");
     log_writeln(trap_name(frame->vector));

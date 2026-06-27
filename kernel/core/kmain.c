@@ -5,6 +5,8 @@
 #include <mcsos/kernel/log.h>
 #include <mcsos/kernel/panic.h>
 #include <mcsos/kernel/version.h>
+#include "mcsos/pic.h"
+#include "mcsos/pit.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -25,8 +27,16 @@ static void m4_selftest(void) {
 }
 
 void kmain(void) {
+    cpu_cli();
+
     log_init();
     x86_64_idt_init();
+
+    pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
+    pic_mask_all();
+    pic_unmask_irq(0);
+
+    pit_configure_hz(100u);
 
     log_write(MCSOS_NAME);
     log_write(" ");
@@ -53,13 +63,11 @@ void kmain(void) {
     m3_selftest();
     m4_selftest();
 
-    log_writeln("[M4] triggering intentional breakpoint exception");
+    log_writeln("[M5] timer IRQ initialized");
 
-    x86_64_trigger_breakpoint_for_test();
+    __asm__ volatile ("sti");
 
-    log_writeln("[M4] returned from breakpoint handler");
-    log_writeln("[M4] IDT and exception dispatch path installed");
-    log_writeln("[M4] ready for QEMU smoke test and GDB audit");
-
-    cpu_halt_forever();
+    while (1) {
+        cpu_hlt();
+    }
 }

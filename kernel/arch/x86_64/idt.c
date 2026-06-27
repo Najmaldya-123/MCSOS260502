@@ -39,7 +39,7 @@ void x86_64_idt_init(void) {
         x86_64_idt_set_gate((uint8_t)i, 0u, 0u);
     }
 
-    for (uint8_t vector = 0u; vector < 32u; ++vector) {
+    for (uint8_t vector = 0u; vector < 48u; ++vector) {
         uint8_t gate_type = X86_64_IDT_GATE_INTERRUPT;
 
         if (vector == 3u) {
@@ -69,9 +69,5 @@ void x86_64_idt_init(void) {
 
     log_key_value_hex64("idt_base", idtr.base);
     log_key_value_hex64("idt_limit", (uint64_t)idtr.limit);
-    log_writeln("[M4] IDT loaded");
-}
-
-void x86_64_trigger_breakpoint_for_test(void) {
-    __asm__ volatile ("int3");
+    log_writeln("[M5] IDT loaded");
 }
