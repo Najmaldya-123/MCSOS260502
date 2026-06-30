@@ -3,5 +3,10 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
+
+#ifndef NULL
+#define NULL ((void*)0)
+#endif
 
 #endif

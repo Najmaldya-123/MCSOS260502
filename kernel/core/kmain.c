@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stdbool.h>
 
 #include <mcsos/arch/cpu.h>
 #include <mcsos/arch/idt.h>
@@ -7,9 +8,13 @@
 #include <mcsos/kernel/version.h>
 #include "mcsos/pic.h"
 #include "mcsos/pit.h"
+#include "mcsos/pmm.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
+
+static struct pmm_state kernel_pmm;
+static uint8_t kernel_pmm_bitmap[PMM_BITMAP_BYTES];
 
 static void m3_selftest(void) {
     KERNEL_ASSERT(__kernel_end > __kernel_start);
@@ -26,11 +31,32 @@ static void m4_selftest(void) {
     log_writeln("[M4] selftest: IDT invariants passed");
 }
 
+static void kernel_memory_init(void) {
+    struct boot_mem_region regions[] = {
+        { .base = 0x00100000ULL, .length = 0x00300000ULL, .type = BOOT_MEM_USABLE },
+        { .base = 0x00400000ULL, .length = 0x00100000ULL, .type = BOOT_MEM_KERNEL_AND_MODULES },
+        { .base = 0x00500000ULL, .length = 0x00400000ULL, .type = BOOT_MEM_USABLE },
+    };
+
+    bool ok = pmm_init_from_map(
+        &kernel_pmm,
+        regions,
+        sizeof(regions) / sizeof(regions[0]),
+        kernel_pmm_bitmap,
+        sizeof(kernel_pmm_bitmap),
+        PMM_MAX_PHYS_BYTES
+    );
+
+    KERNEL_ASSERT(ok);
+    log_writeln("[M6] PMM initialized");
+}
+
 void kmain(void) {
     cpu_cli();
 
     log_init();
     x86_64_idt_init();
+    kernel_memory_init();
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();
