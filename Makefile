@@ -82,7 +82,7 @@ BP_OBJ := $(patsubst %.c,$(BUILD_DIR)/breakpoint/%.o,$(SRC_C)) \
 PANIC_OBJ := $(patsubst %.c,$(BUILD_DIR)/panic/%.o,$(SRC_C)) \
              $(patsubst %.S,$(BUILD_DIR)/panic/%.o,$(SRC_S))
 
-.PHONY: all build breakpoint panic inspect audit clean distclean image
+.PHONY: all build breakpoint panic inspect audit clean distclean image check hosttest
 
 breakpoint: $(BP_KERNEL)
 panic: $(PANIC_KERNEL)
@@ -166,3 +166,26 @@ image: $(KERNEL)
 >iso_root
 
 >./third_party/limine/limine bios-install $(ISO)
+
+HOSTCC := cc
+HOST_CFLAGS := -std=c17 -Wall -Wextra -Werror -DMCSOS_HOST_TEST -Ikernel/include
+
+VMM_OBJ := $(BUILD_DIR)/vmm.o
+VMM_TEST := $(BUILD_DIR)/test_vmm_host
+
+$(VMM_OBJ): kernel/core/vmm.c kernel/include/mcsos/vmm.h
+>mkdir -p $(BUILD_DIR)
+>$(CC) $(CFLAGS) -c kernel/core/vmm.c -o $(VMM_OBJ)
+
+$(VMM_TEST): kernel/core/vmm.c tests/test_vmm_host.c kernel/include/mcsos/vmm.h
+>mkdir -p $(BUILD_DIR)
+>$(HOSTCC) $(HOST_CFLAGS) kernel/core/vmm.c tests/test_vmm_host.c -o $(VMM_TEST)
+
+hosttest: $(VMM_TEST)
+>./$(VMM_TEST)
+
+check: hosttest $(VMM_OBJ)
+>$(NM) -u $(VMM_OBJ) > $(BUILD_DIR)/vmm.undefined.txt || true
+>$(OBJDUMP) -dr $(VMM_OBJ) > $(BUILD_DIR)/vmm.objdump.txt
+>grep -q "invlpg" $(BUILD_DIR)/vmm.objdump.txt
+>grep -q "cr3" $(BUILD_DIR)/vmm.objdump.txt

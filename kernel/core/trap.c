@@ -5,6 +5,7 @@
 #include <mcsos/kernel/panic.h>
 #include "mcsos/pic.h"
 #include "mcsos/pit.h"
+#include "mcsos/vmm.h"
 
 static const char *exception_names[32] = {
     "#DE Divide Error",
@@ -95,6 +96,14 @@ void x86_64_trap_dispatch(x86_64_trap_frame_t *frame) {
     if (frame->vector == 3u) {
         log_writeln("[M4] breakpoint handled; returning with iretq");
         return;
+    }
+
+    if (frame->vector == 14u) {
+        log_writeln("[M7] page fault detected");
+        log_key_value_hex64("pf_cr2", vmm_read_cr2());
+        log_key_value_hex64("pf_error", frame->error_code);
+        log_key_value_hex64("pf_rip", frame->rip);
+        KERNEL_PANIC("page fault", frame->vector);
     }
 
     KERNEL_PANIC("unrecoverable CPU exception", frame->vector);

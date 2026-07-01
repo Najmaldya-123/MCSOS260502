@@ -9,12 +9,32 @@
 #include "mcsos/pic.h"
 #include "mcsos/pit.h"
 #include "mcsos/pmm.h"
+#include "mcsos/vmm.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
 
 static struct pmm_state kernel_pmm;
 static uint8_t kernel_pmm_bitmap[PMM_BITMAP_BYTES];
+
+static struct vmm_space kernel_vmm;
+static uint64_t kernel_vmm_root;
+static const uint64_t hhdm_offset = 0;
+
+static uint64_t kernel_vmm_alloc(void *ctx) {
+    (void)ctx;
+    return pmm_alloc_frame(&kernel_pmm);
+}
+
+static void kernel_vmm_free(void *ctx, uint64_t frame_paddr) {
+    (void)ctx;
+    pmm_free_frame(&kernel_pmm, frame_paddr);
+}
+
+static void *kernel_phys_to_virt(void *ctx, uint64_t paddr) {
+    uint64_t offset = *(const uint64_t *)ctx;
+    return (void *)(uintptr_t)(offset + paddr);
+}
 
 static void m3_selftest(void) {
     KERNEL_ASSERT(__kernel_end > __kernel_start);
@@ -57,6 +77,21 @@ void kmain(void) {
     log_init();
     x86_64_idt_init();
     kernel_memory_init();
+
+    kernel_vmm_root = kernel_vmm_alloc(0);
+    KERNEL_ASSERT(kernel_vmm_root != VMM_INVALID_PHYS);
+
+    int vmm_ok = vmm_space_init(
+        &kernel_vmm,
+        kernel_vmm_root,
+        (void *)&hhdm_offset,
+        kernel_vmm_alloc,
+        kernel_vmm_free,
+        kernel_phys_to_virt
+    );
+
+    KERNEL_ASSERT(vmm_ok == VMM_MAP_OK);
+    log_writeln("[M7] VMM core initialized");
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();
