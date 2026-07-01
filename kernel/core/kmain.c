@@ -11,6 +11,7 @@
 #include "mcsos/pmm.h"
 #include "mcsos/vmm.h"
 #include "mcsos/kmem.h"
+#include "mcsos/thread.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -22,6 +23,13 @@ static struct vmm_space kernel_vmm;
 static uint64_t kernel_vmm_root;
 static const uint64_t hhdm_offset = 0;
 static uint8_t kernel_heap[4096u * 8u];
+static mcsos_scheduler_t kernel_sched;
+static mcsos_thread_t boot_thread;
+static mcsos_thread_t thread_a;
+static mcsos_thread_t thread_b;
+
+static uint8_t stack_a[8192];
+static uint8_t stack_b[8192];
 
 static uint64_t kernel_vmm_alloc(void *ctx) {
     (void)ctx;
@@ -73,6 +81,24 @@ static void kernel_memory_init(void) {
     log_writeln("[M6] PMM initialized");
 }
 
+static void demo_thread_a(void *arg) {
+    (void)arg;
+
+    for (;;) {
+        log_writeln("[M9] thread A tick");
+        mcsos_sched_yield(&kernel_sched);
+    }
+}
+
+static void demo_thread_b(void *arg) {
+    (void)arg;
+
+    for (;;) {
+        log_writeln("[M9] thread B tick");
+        mcsos_sched_yield(&kernel_sched);
+    }
+}
+
 void kmain(void) {
     cpu_cli();
 
@@ -108,6 +134,53 @@ void kmain(void) {
 
     log_writeln("[M8] kernel heap initialized");
 
+    KERNEL_ASSERT(
+    mcsos_scheduler_init(&kernel_sched, &boot_thread)
+    == MCSOS_SCHED_OK
+);
+
+KERNEL_ASSERT(
+    mcsos_thread_prepare(
+        &thread_a,
+        "thread-a",
+        demo_thread_a,
+        0,
+        stack_a,
+        sizeof(stack_a),
+        kernel_sched.next_id++
+    ) == MCSOS_SCHED_OK
+);
+
+KERNEL_ASSERT(
+    mcsos_thread_prepare(
+        &thread_b,
+        "thread-b",
+        demo_thread_b,
+        0,
+        stack_b,
+        sizeof(stack_b),
+        kernel_sched.next_id++
+    ) == MCSOS_SCHED_OK
+);
+
+KERNEL_ASSERT(
+    mcsos_sched_enqueue(&kernel_sched, &thread_a)
+    == MCSOS_SCHED_OK
+);
+
+KERNEL_ASSERT(
+    mcsos_sched_enqueue(&kernel_sched, &thread_b)
+    == MCSOS_SCHED_OK
+);
+
+    mcsos_thread_mark_ready(&kernel_sched, &thread_a);
+    mcsos_thread_mark_ready(&kernel_sched, &thread_b);
+
+    log_writeln("[M9] thread A ready");
+    log_writeln("[M9] thread B ready");
+
+    log_writeln("[M9] scheduler initialized");
+
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();
     pic_unmask_irq(0);
@@ -142,6 +215,9 @@ void kmain(void) {
     log_writeln("[M5] timer IRQ initialized");
 
     __asm__ volatile ("sti");
+
+    log_writeln("[M9] first yield");
+    mcsos_sched_yield(&kernel_sched);
 
     while (1) {
         cpu_hlt();
