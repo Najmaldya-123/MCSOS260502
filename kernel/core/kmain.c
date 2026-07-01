@@ -10,6 +10,7 @@
 #include "mcsos/pit.h"
 #include "mcsos/pmm.h"
 #include "mcsos/vmm.h"
+#include "mcsos/kmem.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -20,6 +21,7 @@ static uint8_t kernel_pmm_bitmap[PMM_BITMAP_BYTES];
 static struct vmm_space kernel_vmm;
 static uint64_t kernel_vmm_root;
 static const uint64_t hhdm_offset = 0;
+static uint8_t kernel_heap[4096u * 8u];
 
 static uint64_t kernel_vmm_alloc(void *ctx) {
     (void)ctx;
@@ -92,6 +94,19 @@ void kmain(void) {
 
     KERNEL_ASSERT(vmm_ok == VMM_MAP_OK);
     log_writeln("[M7] VMM core initialized");
+
+    int kmem_ok = kmem_init(kernel_heap, sizeof(kernel_heap));
+    KERNEL_ASSERT(kmem_ok == 0);
+
+    void *m8_test = kmem_alloc(128);
+    KERNEL_ASSERT(m8_test != 0);
+
+    KERNEL_ASSERT(kmem_free_checked(m8_test) == 0);
+
+    kmem_stats_t st;
+    kmem_get_stats(&st);
+
+    log_writeln("[M8] kernel heap initialized");
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();

@@ -189,3 +189,59 @@ check: hosttest $(VMM_OBJ)
 >$(OBJDUMP) -dr $(VMM_OBJ) > $(BUILD_DIR)/vmm.objdump.txt
 >grep -q "invlpg" $(BUILD_DIR)/vmm.objdump.txt
 >grep -q "cr3" $(BUILD_DIR)/vmm.objdump.txt
+
+# ===== M8 =====
+
+M8_BUILD := build/m8
+
+.PHONY: \
+	m8-clean \
+	m8-kmem-host-test \
+	m8-kmem-freestanding \
+	m8-audit \
+	m8-all
+
+m8-clean:
+>rm -rf $(M8_BUILD)
+
+$(M8_BUILD):
+>mkdir -p $(M8_BUILD)
+
+m8-kmem-freestanding: $(M8_BUILD)
+>clang \
+>	-std=c17 \
+>	-Wall \
+>	-Wextra \
+>	-Werror \
+>	-ffreestanding \
+>	-fno-builtin \
+>	-Ikernel/include \
+>	-c kernel/core/kmem.c \
+>	-o $(M8_BUILD)/kmem.freestanding.o
+
+m8-kmem-host-test: $(M8_BUILD)
+>clang \
+>	-std=c17 \
+>	-Wall \
+>	-Wextra \
+>	-Werror \
+>	-Ikernel/include \
+>	tests/test_kmem_host.c \
+>	kernel/core/kmem.c \
+>	-o $(M8_BUILD)/test_kmem_host
+
+>./$(M8_BUILD)/test_kmem_host | tee $(M8_BUILD)/test_kmem.log
+
+m8-audit: m8-kmem-freestanding
+>nm -u $(M8_BUILD)/kmem.freestanding.o \
+>	| tee $(M8_BUILD)/nm_u.txt
+
+>test ! -s $(M8_BUILD)/nm_u.txt
+
+>readelf -h $(M8_BUILD)/kmem.freestanding.o \
+>	> $(M8_BUILD)/readelf_h.txt
+
+>objdump -dr $(M8_BUILD)/kmem.freestanding.o \
+>	> $(M8_BUILD)/kmem.objdump.txt
+
+m8-all: m8-kmem-host-test m8-audit
