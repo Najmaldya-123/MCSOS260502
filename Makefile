@@ -366,3 +366,80 @@ m10-audit:
 >nm -u $(M10_BUILD)/m10_syscall_combined.o
 >readelf -h $(M10_BUILD)/m10_syscall_combined.o
 >objdump -dr $(M10_BUILD)/m10_syscall_combined.o | grep -E "x86_64_syscall_int80_stub|iretq"
+
+# =========================
+# M11 — ELF64 User Loader
+# =========================
+
+CC ?= clang
+OBJDUMP ?= objdump
+READELF ?= readelf
+NM ?= nm
+SHA256SUM ?= sha256sum
+
+HOST_CFLAGS := -std=c17 -Wall -Wextra -Werror -O2 -g
+
+TARGET_CFLAGS := \
+	--target=x86_64-unknown-none \
+	-std=c17 \
+	-Wall -Wextra -Werror \
+	-O2 -g \
+	-ffreestanding \
+	-fno-builtin \
+	-fno-stack-protector \
+	-fno-pic \
+	-mno-red-zone \
+	-c
+
+.PHONY: m11-all m11-host-test m11-freestanding m11-audit m11-clean
+
+m11-all: m11-host-test m11-freestanding m11-audit
+
+m11-host-test: build/test_m11_loader_host
+>./build/test_m11_loader_host
+
+build/test_m11_loader_host: \
+	kernel/user/m11_elf_loader.c \
+	include/mcsos/user/m11_elf_loader.h \
+	tests/m11/test_m11_loader_host.c
+>mkdir -p build
+>$(CC) $(HOST_CFLAGS) \
+>	-Iinclude \
+>	-Ikernel/include \
+>	kernel/user/m11_elf_loader.c \
+>	tests/m11/test_m11_loader_host.c \
+>	-o build/test_m11_loader_host
+
+m11-freestanding: build/m11_elf_loader.o
+
+build/m11_elf_loader.o: \
+	kernel/user/m11_elf_loader.c \
+	include/mcsos/user/m11_elf_loader.h
+>mkdir -p build
+>$(CC) $(TARGET_CFLAGS) \
+>	-Iinclude \
+>	-Ikernel/include \
+>	kernel/user/m11_elf_loader.c \
+>	-o build/m11_elf_loader.o
+
+m11-audit: build/m11_elf_loader.o
+>$(NM) -u build/m11_elf_loader.o > build/m11_nm_undefined.txt
+>test ! -s build/m11_nm_undefined.txt
+>$(READELF) -h build/m11_elf_loader.o > build/m11_readelf_header.txt
+>$(OBJDUMP) -dr build/m11_elf_loader.o > build/m11_objdump.txt
+>$(SHA256SUM) \
+>	build/m11_elf_loader.o \
+>	kernel/user/m11_elf_loader.c \
+>	include/mcsos/user/m11_elf_loader.h \
+>	tests/m11/test_m11_loader_host.c > build/m11_sha256.txt
+
+>grep -q 'ELF64' build/m11_readelf_header.txt
+>grep -q 'm11_elf64_plan_load' build/m11_objdump.txt
+
+m11-clean:
+>rm -f build/test_m11_loader_host
+>rm -f build/m11_elf_loader.o
+>rm -f build/m11_nm_undefined.txt
+>rm -f build/m11_readelf_header.txt
+>rm -f build/m11_objdump.txt
+>rm -f build/m11_sha256.txt
