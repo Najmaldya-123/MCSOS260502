@@ -12,6 +12,7 @@
 #include "mcsos/vmm.h"
 #include "mcsos/kmem.h"
 #include "mcsos/thread.h"
+#include "mcsos/syscall.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -99,6 +100,32 @@ static void demo_thread_b(void *arg) {
     }
 }
 
+static uint64_t syscall_get_ticks(void) {
+    return 100u;
+}
+
+static void syscall_yield_current(void) {
+    mcsos_sched_yield(&kernel_sched);
+}
+
+static void syscall_exit_current(int code) {
+    (void)code;
+    log_writeln("[M10] exit thread requested");
+}
+
+static int64_t syscall_write_serial(const char *buf, size_t len) {
+    if (buf == 0) return MCSOS_EINVAL;
+
+    for (size_t i = 0; i < len; ++i) {
+        char c[2];
+        c[0] = buf[i];
+        c[1] = '\0';
+        log_write(c);
+    }
+
+    return (int64_t)len;
+}
+
 void kmain(void) {
     cpu_cli();
 
@@ -180,6 +207,29 @@ KERNEL_ASSERT(
     log_writeln("[M9] thread B ready");
 
     log_writeln("[M9] scheduler initialized");
+
+    mcsos_syscall_ops_t sys_ops = {
+    .get_ticks = syscall_get_ticks,
+    .yield_current = syscall_yield_current,
+    .exit_current = syscall_exit_current,
+    .write_serial = syscall_write_serial
+};
+
+    mcsos_syscall_init(&sys_ops);
+
+    mcsos_syscall_set_user_region((mcsos_user_region_t){
+    .base = (uintptr_t)kernel_heap,
+    .limit = (uintptr_t)kernel_heap + sizeof(kernel_heap)
+});
+
+    log_writeln("[M10] syscall initialized");
+
+    KERNEL_ASSERT(
+    mcsos_syscall_dispatch(MCSOS_SYS_PING,0,0,0,0,0,0)
+    == 0x2605020A
+);
+
+    log_writeln("[M10] syscall ping ok");
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();

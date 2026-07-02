@@ -336,3 +336,33 @@ m9-audit: m9-freestanding
 
 m9-clean:
 >rm -rf $(BUILD)
+
+# ===== M10 =====
+
+M10_BUILD := build
+
+.PHONY: m10-all m10-host m10-audit
+
+m10-all: m10-host m10-audit
+
+m10-host:
+>clang \
+>-Ikernel/include \
+>-Wall -Wextra -Werror \
+>-std=c17 \
+>tests/test_syscall_host.c \
+>kernel/core/syscall.c \
+>-o $(M10_BUILD)/test_syscall_host
+
+>./$(M10_BUILD)/test_syscall_host
+
+m10-audit:
+>clang --target=x86_64-unknown-none-elf -std=c17 -ffreestanding -fno-stack-protector -fno-pic -mno-red-zone -Wall -Wextra -Werror -Ikernel/include -c kernel/core/syscall.c -o $(M10_BUILD)/syscall.o
+
+>clang --target=x86_64-unknown-none-elf -c kernel/arch/x86_64/syscall_entry.S -o $(M10_BUILD)/syscall_entry.o
+
+>ld -r $(M10_BUILD)/syscall.o $(M10_BUILD)/syscall_entry.o -o $(M10_BUILD)/m10_syscall_combined.o
+
+>nm -u $(M10_BUILD)/m10_syscall_combined.o
+>readelf -h $(M10_BUILD)/m10_syscall_combined.o
+>objdump -dr $(M10_BUILD)/m10_syscall_combined.o | grep -E "x86_64_syscall_int80_stub|iretq"

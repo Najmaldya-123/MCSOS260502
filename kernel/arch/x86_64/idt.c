@@ -5,6 +5,8 @@
 #include <mcsos/kernel/log.h>
 #include <mcsos/kernel/panic.h>
 
+extern void x86_64_syscall_int80_stub(void);
+
 static x86_64_idt_entry_t idt[X86_64_IDT_VECTOR_COUNT];
 static x86_64_idtr_t idtr;
 
@@ -52,6 +54,12 @@ void x86_64_idt_init(void) {
             gate_type
         );
     }
+
+        x86_64_idt_set_gate(
+            0x80,
+            (uint64_t)(uintptr_t)x86_64_syscall_int80_stub,
+            X86_64_IDT_GATE_INTERRUPT
+        );
 
     idtr.limit = (uint16_t)(sizeof(idt) - 1u);
     idtr.base = (uint64_t)(uintptr_t)&idt[0];
