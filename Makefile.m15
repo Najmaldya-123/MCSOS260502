@@ -1,0 +1,72 @@
+.RECIPEPREFIX := >
+SHELL := /usr/bin/env bash
+
+CC := clang
+LD := ld.lld
+NM := nm
+READELF := readelf
+OBJDUMP := objdump
+SHA256SUM := sha256sum
+
+M15_BUILD := artifacts/m15
+
+HOST_CFLAGS := \
+    -std=c17 \
+    -Wall \
+    -Wextra \
+    -Werror \
+    -O2 \
+    -g \
+    -Ikernel/include
+
+FREESTANDING_CFLAGS := \
+    --target=x86_64-unknown-none-elf \
+    -std=c17 \
+    -ffreestanding \
+    -fno-builtin \
+    -fno-stack-protector \
+    -fno-pic \
+    -mno-red-zone \
+    -Wall \
+    -Wextra \
+    -Werror \
+    -O2 \
+    -g \
+    -Ikernel/include
+
+.PHONY: m15-all m15-clean
+
+m15-all: \
+    $(M15_BUILD)/test_mcsfs1 \
+    $(M15_BUILD)/mcsfs1.o \
+    $(M15_BUILD)/mcsfs1.rel.o
+>./$(M15_BUILD)/test_mcsfs1 | tee $(M15_BUILD)/host_test.txt
+>$(NM) -u $(M15_BUILD)/mcsfs1.rel.o | tee $(M15_BUILD)/nm_undefined.txt
+>test ! -s $(M15_BUILD)/nm_undefined.txt
+>$(READELF) -h $(M15_BUILD)/mcsfs1.rel.o | tee $(M15_BUILD)/readelf_header.txt
+>$(OBJDUMP) -dr $(M15_BUILD)/mcsfs1.rel.o > $(M15_BUILD)/objdump.txt
+>$(SHA256SUM) $(M15_BUILD)/* | tee $(M15_BUILD)/SHA256SUMS.txt
+
+$(M15_BUILD)/test_mcsfs1: \
+    tests/m15/test_mcsfs1.c \
+    kernel/fs/mcsfs1/mcsfs1.c \
+    kernel/include/mcsos/mcsfs1.h
+>mkdir -p $(M15_BUILD)
+>$(CC) $(HOST_CFLAGS) \
+>    tests/m15/test_mcsfs1.c \
+>    kernel/fs/mcsfs1/mcsfs1.c \
+>    -o $@
+
+$(M15_BUILD)/mcsfs1.o: \
+    kernel/fs/mcsfs1/mcsfs1.c \
+    kernel/include/mcsos/mcsfs1.h
+>mkdir -p $(M15_BUILD)
+>$(CC) $(FREESTANDING_CFLAGS) \
+>    -c kernel/fs/mcsfs1/mcsfs1.c \
+>    -o $@
+
+$(M15_BUILD)/mcsfs1.rel.o: $(M15_BUILD)/mcsfs1.o
+>$(LD) -r $< -o $@
+
+m15-clean:
+>rm -rf $(M15_BUILD)

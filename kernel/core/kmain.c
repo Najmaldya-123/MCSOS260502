@@ -15,6 +15,7 @@
 #include "mcsos/syscall.h"
 #include "mcsos/mcs_sync.h"
 #include "mcs_vfs.h"
+#include "mcsos/mcsfs1.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -268,6 +269,7 @@ KERNEL_ASSERT(
 );
 
     log_writeln("[M13] RAMFS initialized");
+    log_write("[M15] MCSFS1 module linked");
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();
