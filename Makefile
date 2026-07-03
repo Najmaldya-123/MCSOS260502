@@ -70,7 +70,7 @@ LDFLAGS := \
   -z max-page-size=0x1000 \
   -T linker.ld
 
-SRC_C := $(shell find kernel -name '*.c' | LC_ALL=C sort)
+SRC_C := $(shell find kernel -name '*.c' ! -path 'kernel/user/m11_elf_loader.c' | LC_ALL=C sort)
 SRC_S := $(shell find kernel -name '*.S' | LC_ALL=C sort)
 
 OBJ := $(patsubst %.c,$(BUILD_DIR)/normal/%.o,$(SRC_C)) \

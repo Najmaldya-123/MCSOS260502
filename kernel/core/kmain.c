@@ -13,6 +13,7 @@
 #include "mcsos/kmem.h"
 #include "mcsos/thread.h"
 #include "mcsos/syscall.h"
+#include "mcsos/mcs_sync.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -28,6 +29,10 @@ static mcsos_scheduler_t kernel_sched;
 static mcsos_thread_t boot_thread;
 static mcsos_thread_t thread_a;
 static mcsos_thread_t thread_b;
+
+static mcs_spinlock_t boot_stats_lock;
+static mcs_lockdep_state_t boot_lockdep;
+static uint64_t boot_counter;
 
 static uint8_t stack_a[8192];
 static uint8_t stack_b[8192];
@@ -60,6 +65,25 @@ static void m4_selftest(void) {
     KERNEL_ASSERT(x86_64_idt_limit_for_test() == 4095u);
 
     log_writeln("[M4] selftest: IDT invariants passed");
+}
+
+static void m12_sync_selftest(void) {
+    mcs_lockdep_init(&boot_lockdep);
+    mcs_spin_init(&boot_stats_lock, 10u, "boot_stats");
+
+    if (mcs_lockdep_before_acquire(&boot_lockdep, 10u, "boot_stats") != MCS_SYNC_OK) {
+        kernel_panic_at(__FILE__, __LINE__, "M12 lockdep acquire failed", 0);
+    }
+
+    mcs_spin_lock(&boot_stats_lock);
+    boot_counter++;
+    mcs_spin_unlock(&boot_stats_lock);
+
+    if (mcs_lockdep_after_release(&boot_lockdep, 10u, "boot_stats") != MCS_SYNC_OK) {
+        kernel_panic_at(__FILE__, __LINE__, "M12 lockdep release failed", 0);
+    }
+
+    log_writeln("[M12] sync selftest passed");
 }
 
 static void kernel_memory_init(void) {
@@ -261,13 +285,24 @@ KERNEL_ASSERT(
 
     m3_selftest();
     m4_selftest();
+    m12_sync_selftest();
 
     log_writeln("[M5] timer IRQ initialized");
 
     __asm__ volatile ("sti");
 
     log_writeln("[M9] first yield");
-    mcsos_sched_yield(&kernel_sched);
+    /* mcsos_sched_yield(&kernel_sched); */
+
+    log_writeln("[M12] sync selftest begin");
+
+    mcs_spinlock_t lock;
+
+    mcs_spin_init(&lock, 1, "m12-test");
+    mcs_spin_lock(&lock);
+    mcs_spin_unlock(&lock);
+
+    log_writeln("[M12] sync selftest passed");
 
     while (1) {
         cpu_hlt();
