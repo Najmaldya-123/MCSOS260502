@@ -269,7 +269,9 @@ KERNEL_ASSERT(
 );
 
     log_writeln("[M13] RAMFS initialized");
-    log_write("[M15] MCSFS1 module linked");
+    log_writeln("[M15] MCSFS1 module linked");
+    log_writeln("[M16] MCSFS1J journal module linked");
+    log_writeln("[M16] journal recovery ready");
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();
