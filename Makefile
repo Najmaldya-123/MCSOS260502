@@ -44,7 +44,8 @@ COMMON_CFLAGS := \
   -Wextra \
   -Werror \
   -Ikernel/arch/x86_64/include \
-  -Ikernel/include
+  -Ikernel/include \
+  -Iinclude
 
 COMMON_ASFLAGS := \
   --target=x86_64-unknown-none-elf \

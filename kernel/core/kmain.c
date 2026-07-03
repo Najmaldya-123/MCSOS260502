@@ -14,6 +14,7 @@
 #include "mcsos/thread.h"
 #include "mcsos/syscall.h"
 #include "mcsos/mcs_sync.h"
+#include "mcs_vfs.h"
 
 extern char __kernel_start[];
 extern char __kernel_end[];
@@ -36,6 +37,8 @@ static uint64_t boot_counter;
 
 static uint8_t stack_a[8192];
 static uint8_t stack_b[8192];
+
+static mcs_ramfs_t kernel_ramfs;
 
 static uint64_t kernel_vmm_alloc(void *ctx) {
     (void)ctx;
@@ -254,6 +257,17 @@ KERNEL_ASSERT(
 );
 
     log_writeln("[M10] syscall ping ok");
+
+    mcs_ramfs_init(&kernel_ramfs);
+
+    mcs_ramfs_seed_file(
+    &kernel_ramfs,
+    "/hello.txt",
+    (const uint8_t *)"hello-kernel",
+    12
+);
+
+    log_writeln("[M13] RAMFS initialized");
 
     pic_remap(PIC_MASTER_OFFSET, PIC_SLAVE_OFFSET);
     pic_mask_all();
